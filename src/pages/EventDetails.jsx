@@ -1,4 +1,5 @@
 // src/pages/EventDetails.jsx
+import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
@@ -6,6 +7,7 @@ import { db, auth } from '../firebase';
 import { collection, addDoc } from 'firebase/firestore';
 
 const EventDetails = () => {
+  const navigate = useNavigate();
   const { id } = useParams();
   const [event, setEvent] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -189,18 +191,16 @@ const handleAddToCart = () => {
   <strong className='text-2xl'>Fiyat:</strong>{' '}
   {event.priceRanges
     ? `${event.priceRanges[0].min} - ${event.priceRanges[0].max} ${event.priceRanges[0].currency}`
-    : `200 TL`}
+    : `500 TL`}
 </p>
 
             <div className="mt-6 flex gap-4">
-              <a
-                href={event.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-5 py-2 rounded-full bg-blue-600 text-white hover:bg-blue-700 transition"
-              >
-                Bilet Satın Al
-              </a>
+              <button
+  onClick={() => navigate('/seats')}
+  className="px-5 py-2 rounded-full bg-blue-600 text-white hover:bg-blue-700 transition"
+>
+  Koltuk Seç ve Bilet Al
+</button>
 
               <button
                 onClick={handleAddToCart}

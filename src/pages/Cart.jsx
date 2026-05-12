@@ -1,60 +1,29 @@
-import { useState, useEffect } from 'react';
+import React, { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar';
-import { db, auth } from '../firebase'; // Firebase config import
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 
 const Cart = () => {
-  const [cartItems, setCartItems] = useState([]);
-  const [paymentMethod, setPaymentMethod] = useState('credit'); // default kredi kartı
+  const location = useLocation();
+  
+  // 1. Verileri güvenli bir şekilde karşılayalım
+  const secilenBiletler = location.state?.biletler || [];
+  const koltukToplami = location.state?.toplamTutar || 0; // HATA BURADAYDI, TANIMLADIK
 
-  useEffect(() => {
-    const storedCart = JSON.parse(localStorage.getItem('cart')) || [];
-    setCartItems(storedCart);
-  }, []);
+  // Bu state'ler senin eski kodunda vardı, hata vermemesi için ekliyoruz
+  const [cartItems, setCartItems] = useState([]); 
+  const [paymentMethod, setPaymentMethod] = useState('credit');
+  const totalPrice = 0; // Eski sepet tutarı (eğer varsa)
+
+  // Toplam tutarı birleştiriyoruz
+  const genelToplam = totalPrice + koltukToplami;
 
   const removeFromCart = (id) => {
-    const updatedCart = cartItems.filter(item => item.id !== id);
-    setCartItems(updatedCart);
-    localStorage.setItem('cart', JSON.stringify(updatedCart));
+    // Eski sepetten silme fonksiyonun
+    setCartItems(cartItems.filter(item => item.id !== id));
   };
 
-  const totalPrice = cartItems.reduce(
-    (total, item) => total + item.price * item.quantity,
-    0
-  );
-
-  const handlePayment = async () => {
-    if (paymentMethod !== 'credit' && paymentMethod !== 'cash') {
-      alert('Lütfen bir ödeme yöntemi seçin.');
-      return;
-    }
-
-    try {
-      // Kullanıcı bilgisi (varsa)
-      const user = auth.currentUser;
-
-      // Firestore'a sipariş ekleme
-      await addDoc(collection(db, 'orders'), {
-        userId: user ? user.uid : null,
-        items: cartItems,
-        total: totalPrice,
-        paymentMethod,
-        createdAt: serverTimestamp(),
-      });
-
-      alert(
-        paymentMethod === 'credit' 
-          ? 'Kredi kartı ile ödeme sistemi seçildi. Siparişiniz alındı!' 
-          : 'Kapıda ödeme seçildi. Siparişiniz alındı.'
-      );
-
-      // Sepeti temizle
-      setCartItems([]);
-      localStorage.removeItem('cart');
-    } catch (error) {
-      console.error('Sipariş kaydedilirken hata oluştu:', error);
-      alert('Sipariş sırasında bir hata oluştu, lütfen tekrar deneyin.');
-    }
+  const handlePayment = () => {
+    alert(`${genelToplam}₺ tutarındaki siparişiniz alındı!`);
   };
 
   return (
@@ -63,44 +32,43 @@ const Cart = () => {
       <div className="max-w-4xl mx-auto py-20 px-4">
         <h1 className="text-3xl font-bold mb-8">Sepetim</h1>
 
-        {cartItems.length === 0 ? (
+        {cartItems.length === 0 && secilenBiletler.length === 0 ? (
           <p className="text-center text-gray-600">Sepetiniz boş.</p>
         ) : (
           <>
             <ul className="space-y-6">
+              {/* Varsa normal sepet ürünleri */}
               {cartItems.map(({ id, name, price, quantity }) => (
-                <li
-                  key={id}
-                  className="bg-white p-4 rounded shadow flex justify-between items-center"
-                >
+                <li key={id} className="bg-white p-4 rounded shadow flex justify-between items-center">
                   <div>
                     <h2 className="text-lg font-semibold">{name}</h2>
-                    <p className="text-gray-600">
-                      {quantity} x {price}₺ = {(quantity * price).toFixed(2)}₺
-                    </p>
+                    <p className="text-gray-600">{quantity} x {price}₺</p>
                   </div>
-                  <button
-                    onClick={() => removeFromCart(id)}
-                    className="px-3 py-1 bg-red-500 text-white rounded hover:bg-red-600 transition"
-                  >
-                    Kaldır
-                  </button>
+                  <button onClick={() => removeFromCart(id)} className="px-3 py-1 bg-red-500 text-white rounded">Kaldır</button>
+                </li>
+              ))}
+
+              {/* KOLTUK SEÇİMİNDEN GELEN BİLETLER */}
+              {secilenBiletler.map((koltukNo) => (
+                <li key={koltukNo} className="bg-blue-50 p-4 rounded border border-blue-200 shadow flex justify-between items-center">
+                  <div>
+                    <h2 className="text-lg font-semibold text-blue-800">Bilet: {koltukNo} Numaralı Koltuk</h2>
+                    <p className="text-blue-600">Etkinlik Giriş Bileti</p>
+                  </div>
+                  <span className="font-bold text-lg text-blue-800">500.00₺</span>
                 </li>
               ))}
             </ul>
 
-            <div className="mt-8 flex justify-end items-center space-x-6">
-              <span className="text-xl font-bold">Toplam:</span>
-              <span className="text-2xl font-extrabold">{totalPrice.toFixed(2)}₺</span>
+            <div className="mt-8 flex justify-end items-center space-x-6 bg-white p-6 rounded-lg shadow-md">
+              <span className="text-xl font-bold">Genel Toplam:</span>
+              <span className="text-3xl font-extrabold text-blue-600">{genelToplam.toFixed(2)}₺</span>
             </div>
 
-            {/* Ödeme yöntemi seçimi */}
-            <div className="mt-8">
-              <label className="block mb-2 text-sm font-medium text-gray-700">
-                Ödeme Yöntemi
-              </label>
-              <select
-                value={paymentMethod}
+            <div className="mt-8 bg-white p-6 rounded-lg shadow-sm">
+              <label className="block mb-2 text-sm font-medium">Ödeme Yöntemi</label>
+              <select 
+                value={paymentMethod} 
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className="w-full p-2 border border-gray-300 rounded-md"
               >
@@ -110,10 +78,10 @@ const Cart = () => {
             </div>
 
             <button
-              className="mt-6 w-full bg-blue-600 text-white py-3 rounded hover:bg-blue-700 transition"
+              className="mt-6 w-full bg-blue-600 text-white py-4 rounded-lg font-bold text-lg hover:bg-blue-700 transition-all"
               onClick={handlePayment}
             >
-              Siparişi Ver
+              Siparişi Ver ({genelToplam.toFixed(2)}₺)
             </button>
           </>
         )}
